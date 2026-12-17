@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>主从驱动 &mdash; CherryUSB 1.6.1 documentation</title>
+  <title>主从驱动 &mdash; CherryUSB 1.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=80d5e7a1" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d6a008b6"></script>
+      <script src="../_static/documentation_options.js?v=030dc6f6"></script>
       <script src="../_static/doctools.js?v=9a2dae69"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/js/theme.js"></script>
@@ -49,7 +49,6 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick_start/transplant.html">芯片通用移植指南</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quick_start/rtthread.html">基于 RT-Thread 软件包开发指南</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quick_start/q%26a.html">Q &amp; A</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../quick_start/migration.html">部分改动迁移指南</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quick_start/opensource.html">基于 CherryUSB 的开源项目</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quick_start/usb_speed.html">USB 极限速度测试</a></li>
 </ul>
@@ -85,11 +84,13 @@
 <li class="toctree-l3"><a class="reference internal" href="#usb-hc-deinit">usb_hc_deinit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-roothub-control">usbh_roothub_control</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-submit-urb">usbh_submit_urb</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-kill-urb">usbh_kill_urb</a></li>
 </ul>
 </li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="api_config.html">USB CONFIG 说明</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api_libusb.html">libusb 适配层</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Class 指南</span></p>
 <ul>
@@ -125,6 +126,9 @@
 <li class="toctree-l1"><a class="reference internal" href="../demo/usb_otg.html">USB OTG</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../demo/usbd_vendor.html">Vendor Device 驱动编写</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../demo/usbh_vendor.html">Vendor Host 驱动编写</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../demo/usbh_libusb.html">libusb 主机例程</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../demo/usbip_client.html">USB/IP client</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../demo/usbip_server.html">USB/IP server</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">USBIP 介绍</span></p>
 <ul>
@@ -149,6 +153,7 @@
 <p class="caption" role="heading"><span class="caption-text">Release Notes</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../version.html">版本说明</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../migration.html">部分改动迁移指南</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">性能展示</span></p>
 <ul>
@@ -157,6 +162,10 @@
 <p class="caption" role="heading"><span class="caption-text">商业支持</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../support/index.html">商业支持</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">安全公告</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../security.html">安全公告与 CVE 目录</a></li>
 </ul>
 
         </div>
@@ -187,37 +196,41 @@
 <h1>主从驱动<a class="headerlink" href="#id1" title="Link to this heading"></a></h1>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>请注意，v1.1 版本开始增加 busid 形参，其余保持不变，所以 API 说明不做更新</p>
+<p>部分历史接口示例省略了 busid 等参数，使用时以当前版本的头文件声明为准。</p>
 </div>
+<p>setup 和传输 buffer 按当前控制器要求放入 DMA 可访问的内存，并满足地址及 cache line 对齐；根据配置使用非缓存区或已有 cache 维护接口。</p>
 <section id="device-controller-dcd">
 <h2>device controller(dcd)<a class="headerlink" href="#device-controller-dcd" title="Link to this heading"></a></h2>
 <section id="usb-dc-init">
 <h3>usb_dc_init<a class="headerlink" href="#usb-dc-init" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usb_dc_init</span></code> 用于初始化 usb device controller 寄存器，设置 usb 引脚、时钟、中断等等。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_dc_init</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_dc_init</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
 </section>
 <section id="usb-dc-deinit">
 <h3>usb_dc_deinit<a class="headerlink" href="#usb-dc-deinit" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usb_dc_deinit</span></code> 用于反初始化 usb device controller 寄存器。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_dc_deinit</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_dc_deinit</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
 </section>
 <section id="usbd-set-address">
 <h3>usbd_set_address<a class="headerlink" href="#usbd-set-address" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_set_address</span></code> 设置设备地址。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_set_address</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">addr</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_set_address</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">addr</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>addr</strong> 设备地址</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
@@ -225,10 +238,11 @@
 <section id="usbd-ep-open">
 <h3>usbd_ep_open<a class="headerlink" href="#usbd-ep-open" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_ep_open</span></code> 设置端点的属性，开启对应端点的中断。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_open</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_endpoint_descriptor</span><span class="w"> </span><span class="o">*</span><span class="n">ep</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_open</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_endpoint_descriptor</span><span class="w"> </span><span class="o">*</span><span class="n">ep</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>ep</strong> 端点描述符</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
@@ -236,10 +250,11 @@
 <section id="usbd-ep-close">
 <h3>usbd_ep_close<a class="headerlink" href="#usbd-ep-close" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_ep_close</span></code> 关闭端点。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_close</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_close</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>ep</strong> 端点地址</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
@@ -247,10 +262,11 @@
 <section id="usbd-ep-set-stall">
 <h3>usbd_ep_set_stall<a class="headerlink" href="#usbd-ep-set-stall" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_ep_set_stall</span></code> 将端点设置成 stall 状态并发送 stall 握手包。 <strong>此函数对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_set_stall</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_set_stall</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>ep</strong> 端点地址</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
@@ -258,10 +274,11 @@
 <section id="usbd-ep-clear-stall">
 <h3>usbd_ep_clear_stall<a class="headerlink" href="#usbd-ep-clear-stall" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_ep_clear_stall</span></code> 清除端点的 stall 状态。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_clear_stall</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_clear_stall</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>ep</strong> 端点地址</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
@@ -269,47 +286,52 @@
 <section id="usbd-ep-is-stalled">
 <h3>usbd_ep_is_stalled<a class="headerlink" href="#usbd-ep-is-stalled" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_ep_is_stalled</span></code> 读取当前端点的 stall 状态。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_is_stalled</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">stalled</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_is_stalled</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">stalled</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>ep</strong> 端点地址</p></li>
-<li><p><strong>return</strong> 返回 1 表示 stalled，0 表示没有 stall</p></li>
+<li><p><strong>stalled</strong> 输出端点状态，1 表示已 HALT，0 表示未 HALT</p></li>
+<li><p><strong>return</strong> 返回 0 表示查询成功，负值表示失败</p></li>
 </ul>
 </section>
 <section id="usbd-ep-start-write">
 <h3>usbd_ep_start_write<a class="headerlink" href="#usbd-ep-start-write" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbd_ep_start_write</span></code> 启动端点发送，发送完成以后，会调用注册的 in 端点传输完成中断回调函数。该函数为异步发送。 <strong>此函数对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_start_write</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">data_len</span><span class="p">);</span>
+<p><code class="docutils literal notranslate"><span class="pre">usbd_ep_start_write</span></code> 向 IN 端点启动异步发送。 <strong>此函数对用户开放</strong>。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_start_write</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">data_len</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>ep</strong> in 端点地址</p></li>
+<li><p><strong>busid</strong> USB 总线 id</p></li>
+<li><p><strong>ep</strong> IN 端点地址，包含方向位</p></li>
 <li><p><strong>data</strong> 发送数据缓冲区</p></li>
-<li><p><strong>data_len</strong> 发送长度，原则上无限长，推荐 16K 字节以内</p></li>
-<li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
+<li><p><strong>data_len</strong> 发送长度，零长度用于发送 ZLP</p></li>
+<li><p><strong>return</strong> 返回 0 表示启动成功，负值表示失败</p></li>
 </ul>
+<p>发送结束后进入注册的 IN 完成回调，回调的 <code class="docutils literal notranslate"><span class="pre">nbytes</span></code> 为实际长度。发送 buffer 保持有效且内容稳定，直到本次传输完成。同一 IN 端点的发送由应用串行安排，根据启动返回值决定是否等待本次完成通知。</p>
+<p>发送长度为 MPS 整数倍时，是否追加 ZLP 由 class/协议决定，按对应 class/demo 的用法处理。</p>
 </section>
 <section id="usbd-ep-start-read">
 <h3>usbd_ep_start_read<a class="headerlink" href="#usbd-ep-start-read" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbd_ep_start_read</span></code>  启动端点接收，接收完成以后，会调用注册的 out 端点传输完成中断回调函数。该函数为异步接收。 <strong>此函数对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_start_read</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">data_len</span><span class="p">);</span>
+<p><code class="docutils literal notranslate"><span class="pre">usbd_ep_start_read</span></code> 向 OUT 端点挂接异步接收。 <strong>此函数对用户开放</strong>。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_ep_start_read</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">data_len</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>ep</strong> out 端点地址</p></li>
-<li><p><strong>data</strong> 接收数据缓冲区</p></li>
-<li><p><strong>data_len</strong> 接收长度，原则上无限长，推荐 16K 字节以内，并且推荐是最大包长的整数倍</p></li>
-<li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
+<li><p><strong>busid</strong> USB 总线 id</p></li>
+<li><p><strong>ep</strong> OUT 端点地址</p></li>
+<li><p><strong>data</strong> 接收数据缓冲区，在本次接收完成前保持有效</p></li>
+<li><p><strong>data_len</strong> 请求接收长度，通常取端点 MPS 的整数倍；buffer 容量满足当前 DCD 的接收范围要求</p></li>
+<li><p><strong>return</strong> 返回 0 表示启动成功，负值表示失败</p></li>
 </ul>
+<p>接收达到请求长度或遇到短包（含 ZLP）后进入注册的 OUT 完成回调，<code class="docutils literal notranslate"><span class="pre">nbytes</span></code> 为实际接收长度，应用据此处理数据。</p>
+<p>普通端点在 <code class="docutils literal notranslate"><span class="pre">USBD_EVENT_CONFIGURED</span></code> 后开始使用，先挂接第一次 OUT 接收；持续接收时在每次完成后再次挂接。同一 OUT 端点的接收由应用串行安排，数据处理与下一次接收通过 buffer 交接协调。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>启动接收以后，以下两种情况，会进入传输完成中断：1、最后一包为短包（小于 EP MPS）；2、接收总长度等于 data_len</p>
+<p>对于 bulk 传输，data_len 通常设计为 EP MPS。固定长度、自定义协议携带长度（如 MSC）、主机发送 ZLP 或短包（如 RNDIS）时，可按协议使用多个 EP MPS。</p>
 </div>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>对于 bulk 传输，data_len 通常设计为 EP MPS，以下三种情况可以修改为多个 EP MPS: 固定长度；自定义协议并携带长度（MSC）; 主机手动发送 ZLP 或者短包（RNDIS）</p>
-</div>
+<p>端点完成回调在 USB ISR 中执行，适合简短处理、继续挂接传输或通过 RTOS/OSAL 通知工作线程；耗时业务放在线程中执行。</p>
 </section>
 </section>
 <section id="host-controller-hcd">
@@ -317,30 +339,33 @@
 <section id="usb-hc-init">
 <h3>usb_hc_init<a class="headerlink" href="#usb-hc-init" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usb_hc_init</span></code> 用于初始化 usb host controller 寄存器，设置 usb 引脚、时钟、中断等等。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_hc_init</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_hc_init</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_bus</span><span class="w"> </span><span class="o">*</span><span class="n">bus</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>bus</strong> 当前主机总线对象</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
 </section>
 <section id="usb-hc-deinit">
 <h3>usb_hc_deinit<a class="headerlink" href="#usb-hc-deinit" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usb_hc_deinit</span></code> 用于反初始化 usb host controller 寄存器。 <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_hc_deinit</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usb_hc_deinit</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_bus</span><span class="w"> </span><span class="o">*</span><span class="n">bus</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>bus</strong> 当前主机总线对象</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
 </ul>
 </section>
 <section id="usbh-roothub-control">
 <h3>usbh_roothub_control<a class="headerlink" href="#usbh-roothub-control" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbh_roothub_control</span></code> 用来对 roothub 发起请求， <strong>此函数不对用户开放</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_roothub_control</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_setup_packet</span><span class="w"> </span><span class="o">*</span><span class="n">setup</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_roothub_control</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_bus</span><span class="w"> </span><span class="o">*</span><span class="n">bus</span><span class="p">,</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_setup_packet</span><span class="w"> </span><span class="o">*</span><span class="n">setup</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>bus</strong> 当前主机总线对象</p></li>
 <li><p><strong>setup</strong> 请求</p></li>
 <li><p><strong>buf</strong> 接收缓冲区</p></li>
 <li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
@@ -348,22 +373,27 @@
 </section>
 <section id="usbh-submit-urb">
 <h3>usbh_submit_urb<a class="headerlink" href="#usbh-submit-urb" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_submit_urb</span></code> 对某个地址上的端点进行数据请求。 <strong>此函数对用户开放</strong>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_submit_urb</span></code> 向 <code class="docutils literal notranslate"><span class="pre">urb-&gt;hport</span></code> 对应设备的 <code class="docutils literal notranslate"><span class="pre">urb-&gt;ep</span></code> 端点提交传输。同一控制、批量或中断端点的请求按完成顺序提交。等时传输根据所选 HCD 的队列和帧调度能力提交。 <strong>此函数对用户开放</strong>。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_submit_urb</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_urb</span><span class="w"> </span><span class="o">*</span><span class="n">urb</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>urb</strong> usb 请求块</p></li>
-<li><p><strong>return</strong> 返回 0 表示正确，其他表示错误</p></li>
+<li><p><strong>urb</strong> USB 请求块，包含端口、端点、setup、buffer、长度、timeout 和完成回调等参数</p></li>
+<li><p><strong>return</strong> 返回 0 表示成功，负值表示错误；同步和异步的成功含义如下</p></li>
 </ul>
+<p>每次调用 <code class="docutils literal notranslate"><span class="pre">usbh_submit_urb()</span></code> 前，都要调用对应的 <code class="docutils literal notranslate"><span class="pre">usbh_control_urb_fill()</span></code>、 <code class="docutils literal notranslate"><span class="pre">usbh_bulk_urb_fill()</span></code>、 <code class="docutils literal notranslate"><span class="pre">usbh_int_urb_fill()</span></code> 等 fill 函数填写本次请求参数，包括完成回调中的再次提交。</p>
+<ul class="simple">
+<li><p><strong>同步传输</strong>：<code class="docutils literal notranslate"><span class="pre">timeout</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>，<code class="docutils literal notranslate"><span class="pre">complete</span> <span class="pre">=</span> <span class="pre">NULL</span></code>。调用线程等待完成或超时，返回 0 表示成功，实际长度读取 <code class="docutils literal notranslate"><span class="pre">urb-&gt;actual_length</span></code>。</p></li>
+<li><p><strong>异步传输</strong>：<code class="docutils literal notranslate"><span class="pre">timeout</span> <span class="pre">=</span> <span class="pre">0</span></code>，设置 <code class="docutils literal notranslate"><span class="pre">complete</span></code> 和 <code class="docutils literal notranslate"><span class="pre">arg</span></code>。返回 0 表示提交成功；完成后调用 <code class="docutils literal notranslate"><span class="pre">complete(arg,</span> <span class="pre">nbytes)</span></code>，非负值为实际长度，负值为错误。正常传输完成回调在 USB ISR 中执行，适合简短处理、继续提交或通知工作线程。</p></li>
+</ul>
+<p>每笔在途请求独占其 URB 和 buffer，相关 setup、buffer、arg 在传输及收尾期间保持有效。完成后调用对应的 fill 函数填写下一笔传输参数，再次提交。 <code class="docutils literal notranslate"><span class="pre">hcpriv</span></code> 由 HCD 维护。</p>
 <p>其中， <cite>urb</cite> 结构体信息如下：</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_urb</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">usb_slist_t</span><span class="w"> </span><span class="n">list</span><span class="p">;</span>
+<span class="w">    </span><span class="n">usb_dlist_t</span><span class="w"> </span><span class="n">list</span><span class="p">;</span>
 <span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">hcpriv</span><span class="p">;</span>
 <span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">;</span>
-<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_endpoint_descriptor</span><span class="w"> </span><span class="o">*</span><span class="n">ep</span><span class="p">;</span>
-<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">data_toggle</span><span class="p">;</span>
-<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">interval</span><span class="p">;</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_endpoint</span><span class="w"> </span><span class="o">*</span><span class="n">ep</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">interval</span><span class="p">;</span>
 <span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_setup_packet</span><span class="w"> </span><span class="o">*</span><span class="n">setup</span><span class="p">;</span>
 <span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">transfer_buffer</span><span class="p">;</span>
 <span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">transfer_buffer_length</span><span class="p">;</span>
@@ -384,28 +414,29 @@
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>list</strong> HCD 使用的链表节点</p></li>
 <li><p><strong>hcpriv</strong> 主机控制器驱动私有成员</p></li>
 <li><p><strong>hport</strong> 当前 urb 使用的 hport</p></li>
-<li><p><strong>ep</strong> 当前 urb 使用的 ep</p></li>
-<li><p><strong>data_toggle</strong> 当前 data toggle</p></li>
-<li><p><strong>interval</strong> urb 传输间隔，单位 us，如果 interval 大于 1000us，则需要使用软件定时器来维护</p></li>
+<li><p><strong>ep</strong> 指向当前 URB 使用的端点对象</p></li>
+<li><p><strong>interval</strong> 中断 URB 的传输间隔，单位为 μs。<code class="docutils literal notranslate"><span class="pre">usbh_int_urb_fill()</span></code> 根据设备速度和 <code class="docutils literal notranslate"><span class="pre">ep-&gt;ep_desc.bInterval</span></code> 计算。低速和全速为 <code class="docutils literal notranslate"><span class="pre">bInterval</span> <span class="pre">*</span> <span class="pre">1000</span></code>，高速及以上为 <code class="docutils literal notranslate"><span class="pre">2^(bInterval</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">*</span> <span class="pre">125</span></code>。</p></li>
 <li><p><strong>setup</strong> setup 请求缓冲区，端点0使用</p></li>
 <li><p><strong>transfer_buffer</strong> 传输的数据缓冲区</p></li>
 <li><p><strong>transfer_buffer_length</strong> 传输长度</p></li>
 <li><p><strong>transfer_flags</strong> 传输时携带的 flag</p></li>
 <li><p><strong>actual_length</strong> 实际传输长度</p></li>
-<li><p><strong>timeout</strong> 传输超时时间，为 0 该函数则为非阻塞，可在中断中使用</p></li>
+<li><p><strong>timeout</strong> 同步传输的等待时间，单位为 ms。设为 0 时异步提交。</p></li>
 <li><p><strong>errorcode</strong> 错误码</p></li>
-<li><p><strong>num_of_iso_packets</strong> iso 帧或者微帧个数</p></li>
+<li><p><strong>num_of_iso_packets</strong> 本次等时传输的包数</p></li>
+<li><p><strong>start_frame</strong> 等时传输的起始帧字段，具体调度方式由 HCD 决定</p></li>
 <li><p><strong>complete</strong> 传输完成回调函数</p></li>
 <li><p><strong>arg</strong> 传输完成时携带的参数</p></li>
-<li><p><strong>iso_packet</strong> iso 数据包</p></li>
+<li><p><strong>iso_packet</strong> 逐包参数和结果。使用指针字段的编译器需要提供数组，使用末尾数组字段的编译器需要为 URB 额外分配对应的数组空间。</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>timeout 如何没有特别对时间的要求，必须设置成 0xffffffff，原则上不允许超时，如果超时了，一般不能再继续工作</p>
+<p>同步传输按业务要求设置等待时间, 如果超时则 submit 内部会调用  <code class="docutils literal notranslate"><span class="pre">usbh_kill_urb</span></code> 取消和收尾，上层处理 submit 的返回结果。异步传输则通过 complete 回调通知结果。</p>
 </div>
-<p><cite>errorcode</cite> 可以返回以下值：</p>
+<p><code class="docutils literal notranslate"><span class="pre">errorcode</span></code> 使用 <code class="docutils literal notranslate"><span class="pre">common/usb_errno.h</span></code> 中定义的错误码，失败时保存对应常量的负值。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="cp">#define USB_ERR_NOMEM    1</span>
 <span class="cp">#define USB_ERR_INVAL    2</span>
 <span class="cp">#define USB_ERR_NODEV    3</span>
@@ -437,6 +468,21 @@
 <li><p><strong>actual_length</strong> 实际传输长度</p></li>
 <li><p><strong>errorcode</strong> 错误码</p></li>
 </ul>
+</section>
+<section id="usbh-kill-urb">
+<h3>usbh_kill_urb<a class="headerlink" href="#usbh-kill-urb" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_kill_urb</span></code> 取消指定 URB 的传输。在线程上下文调用；异步传输由调用方在超时或停止时取消，同步提交超时由 HCD 收尾。 <strong>此函数对用户开放</strong>。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_kill_urb</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_urb</span><span class="w"> </span><span class="o">*</span><span class="n">urb</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>urb</strong> 此前提交的同一个 USB 请求块</p></li>
+<li><p><strong>return</strong> 返回 0 表示取消调用成功，负值表示错误</p></li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>取消成功并完成相关回调后，可复用或释放 URB 和缓冲区。HCD 在取消路径通知完成时，回调可能在调用 <code class="docutils literal notranslate"><span class="pre">usbh_kill_urb()</span></code> 的线程内收到 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_SHUTDOWN</span></code>。</p>
+</div>
 </section>
 </section>
 </section>
